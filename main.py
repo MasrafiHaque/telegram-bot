@@ -13,7 +13,7 @@ import os
 
 # ===== CONFIGURATION =====
 BOT_TOKEN = os.environ.get("BOT_TOKEN", "YOUR_BOT_TOKEN_HERE")
-WEB_URL = os.environ.get("WEB_URL", "https://your-app.onrender.com")
+WEB_URL = os.environ.get("WEB_URL", "https://telegram-bot-57gx.onrender.com")
 MAX_ACCOUNTS_PER_DEVICE = 3
 
 # ===== FLASK APP =====
