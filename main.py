@@ -1,9 +1,10 @@
 import sqlite3
 import logging
 import threading
+import asyncio
 from aiogram import Bot, Dispatcher, types
-from aiogram.utils import executor
-from aiogram.dispatcher.filters import Command
+from aiogram.filters import Command
+from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
 from urllib.parse import urlencode
 import hashlib
 from flask import Flask, request, render_template_string
@@ -12,7 +13,7 @@ import os
 
 # ===== CONFIGURATION =====
 BOT_TOKEN = os.environ.get("BOT_TOKEN", "YOUR_BOT_TOKEN_HERE")
-WEB_URL = os.environ.get("WEB_URL", "https://your-app.onrender.com")  # Render URL দিবেন
+WEB_URL = os.environ.get("WEB_URL", "https://your-app.onrender.com")
 MAX_ACCOUNTS_PER_DEVICE = 3
 
 # ===== FLASK APP =====
@@ -21,7 +22,7 @@ flask_app = Flask(__name__)
 # ===== BOT SETUP =====
 logging.basicConfig(level=logging.INFO)
 bot = Bot(token=BOT_TOKEN)
-dp = Dispatcher(bot)
+dp = Dispatcher()
 
 # ===== DATABASE =====
 def init_db():
@@ -51,7 +52,7 @@ def is_user_verified(user_id):
     return result and result[0]
 
 # ===== BOT HANDLERS =====
-@dp.message_handler(Command("start"))
+@dp.message(Command("start"))
 async def cmd_start(message: types.Message):
     user_id = message.from_user.id
     
@@ -62,19 +63,16 @@ async def cmd_start(message: types.Message):
     params = urlencode({'uid': user_id})
     verify_link = f"{WEB_URL}/verify?{params}"
     
-    keyboard = types.InlineKeyboardMarkup()
-    verify_button = types.InlineKeyboardButton(
-        text="ডিভাইস ভেরিফাই করুন 🔒",
-        url=verify_link
-    )
-    keyboard.add(verify_button)
+    keyboard = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="ডিভাইস ভেরিফাই করুন 🔒", url=verify_link)]
+    ])
     
     await message.reply(
         "আপনার ডিভাইস ভেরিফাই করতে নিচের বাটনে ক্লিক করুন",
         reply_markup=keyboard
     )
 
-@dp.message_handler()
+@dp.message()
 async def handle_messages(message: types.Message):
     if not is_user_verified(message.from_user.id):
         await message.reply(
@@ -190,7 +188,6 @@ def verify():
         screen_size = data.get('screenSize', '')
         timezone = data.get('timezone', '')
         
-        # Render proxy থেকে IP বের করা
         ip = request.headers.get('X-Forwarded-For', request.remote_addr)
         if ip and ',' in ip:
             ip = ip.split(',')[0].strip()
@@ -230,11 +227,10 @@ def health():
 
 # ===== RUN BOTH =====
 def run_flask():
-    """Run Flask in a separate thread"""
     port = int(os.environ.get("PORT", 5000))
     flask_app.run(host='0.0.0.0', port=port, debug=False)
 
-if __name__ == '__main__':
+async def main():
     init_db()
     
     # Start Flask in a thread
@@ -243,4 +239,7 @@ if __name__ == '__main__':
     flask_thread.start()
     
     print("🚀 Starting bot...")
-    executor.start_polling(dp, skip_updates=True)
+    await dp.start_polling(bot)
+
+if __name__ == '__main__':
+    asyncio.run(main())
